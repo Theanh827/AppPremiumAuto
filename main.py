@@ -1,4 +1,6 @@
 import os
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import (
     Application,
@@ -9,6 +11,16 @@ from telegram.ext import (
 )
 
 TOKEN = os.environ["BOT_TOKEN"]
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is running")
+
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    HTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
@@ -29,24 +41,28 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     messages = {
-        "🛒 Mua Premium": "Danh sách sản phẩm đang được cập nhật.",
-        "💳 Nạp tiền": "Chưa kết nối thanh toán.",
-        "💰 Số dư": "Chưa kích hoạt ví khách hàng.",
-        "📦 Đơn hàng": "Chưa kích hoạt hệ thống đơn hàng.",
-        "☎️ Hỗ trợ": "Thông tin Admin đang được cập nhật."
+        "🛒 Mua Premium": "🛒 Danh sách sản phẩm đang được cập nhật.",
+        "💳 Nạp tiền": "💳 Chức năng thanh toán chưa được kích hoạt.",
+        "💰 Số dư": "💰 Chức năng số dư đang được phát triển.",
+        "📦 Đơn hàng": "📦 Chức năng đơn hàng chưa được kích hoạt.",
+        "☎️ Hỗ trợ": "☎️ Thông tin hỗ trợ đang được cập nhật."
     }
 
     await update.message.reply_text(
         messages.get(
             update.message.text,
-            "Vui lòng chọn chức năng trong menu."
+            "Vui lòng chọn chức năng hoặc nhập /start."
         )
     )
 
-app = Application.builder().token(TOKEN).build()
-app.add_handler(CommandHandler("start", start))
-app.add_handler(
-    MessageHandler(filters.TEXT & ~filters.COMMAND, menu)
-)
+if __name__ == "__main__":
+    threading.Thread(
+        target=run_web, daemon=True
+    ).start()
 
-app.run_polling()
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(
+        MessageHandler(filters.TEXT & ~filters.COMMAND, menu)
+    )
+    app.run_polling()
